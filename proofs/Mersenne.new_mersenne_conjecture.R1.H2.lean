@@ -1,41 +1,35 @@
 import OMAReductions.R_Mersenne_new_mersenne_conjecture_R1
 
-/-! The composite-exponent branch of the upstream proof of `Mersenne.new_mersenne_conjecture_of_prime`:
-for odd composite `p`, `2 ^ p - 1` is not prime and `(2 ^ q + 1) / 3` is a proper divisor of
-`(2 ^ p + 1) / 3` for `q = p.minFac`, so no condition pair can hold. -/
+/-!
+Shorter proper-divisor argument for the odd composite-exponent case.
+Original proof and first-solve credit: ppleskov, PR 28844.
+Reduction credit: PetrouilFan. The original proof follows the upstream
+Formal Conjectures argument. Here any proper divisor of the exponent suffices;
+its primality and the least-prime-factor estimates are unnecessary.
+-/
 
 open Mersenne in
 theorem OMA.solution : OMA.R_Mersenne_new_mersenne_conjecture_R1.H2 := by
-  intro p hp_prime hp_odd
+  intro p hn ho
+  have hm : ¬(mersenne p).Prime := fun h => hn h.of_mersenne
   suffices ¬Nat.GivesWagstaffPrime p by
-    have hF1 : ¬(mersenne p).Prime := fun h => hp_prime h.of_mersenne
-    refine ⟨?_, ?_, ?_⟩ <;> grind
+    exact ⟨fun h => (hm h.1).elim, fun h => (hm h.1).elim,
+      fun h => (this h.1).elim⟩
   rintro ⟨_, hP⟩
-  by_cases hp1 : p = 1
-  · grind
-  set q := p.minFac
-  have hq_dvd : q ∣ p := Nat.minFac_dvd p
-  have hq_ne2 : q ≠ 2 := fun h =>
-    Nat.not_even_iff_odd.mpr hp_odd (even_iff_two_dvd.mpr (h ▸ hq_dvd))
-  have hq_odd : Odd q := (Nat.minFac_prime hp1).odd_of_ne_two hq_ne2
-  obtain ⟨s, hs⟩ := hq_dvd
-  have hs_odd : Odd s := (Nat.odd_mul.mp (hs ▸ hp_odd)).2
-  have hpow_dvd : 2 ^ q + 1 ∣ 2 ^ p + 1 := by
-    grind [one_pow, ← pow_mul, Odd.nat_add_dvd_pow_add_pow (x := 2 ^ q) (y := 1) hs_odd]
-  have h3q : 3 ∣ 2 ^ q + 1 := by
-    grind [Odd.nat_add_dvd_pow_add_pow (x := 2) (y := 1)]
-  have h3p : 3 ∣ 2 ^ p + 1 := h3q.trans hpow_dvd
-  obtain ⟨k, hk⟩ := hpow_dvd
-  set d := (2 ^ q + 1) / 3 with hd
-  have hd_dvd : d ∣ (2 ^ p + 1) / 3 := by
-    use k
-    grind [mul_comm, Nat.mul_div_assoc, mul_comm]
+  by_cases hp : p = 1
+  · subst p; norm_num at hP
+  obtain ⟨q, hd, hq, hqp⟩ := Nat.exists_dvd_of_not_prime2 (by grind [Odd.pos]) hn
+  have hoq := ho.of_dvd_nat hd
+  obtain ⟨s, rfl⟩ := hd
+  have hs := (Nat.odd_mul.mp ho).2
+  have hd : 2 ^ q + 1 ∣ 2 ^ (q * s) + 1 := by
+    simpa [pow_mul] using hs.nat_add_dvd_pow_add_pow (x := 2 ^ q) (y := 1)
+  have h3 : 3 ∣ 2 ^ q + 1 := by
+    simpa using hoq.nat_add_dvd_pow_add_pow (x := 2) (y := 1)
   have h8 : 8 ≤ 2 ^ q := by
-    calc 8 = 2 ^ 3 := by norm_num
-      _ ≤ 2 ^ q := Nat.pow_le_pow_right (by norm_num) (by grind [(Nat.minFac_prime hp1).two_le])
-  have hd_lt : d < (2 ^ p + 1) / 3 := by
-    have hpow : 2 ^ q < 2 ^ p := by
-      apply Nat.pow_lt_pow_right <;> grind [Nat.not_prime_iff_minFac_lt]
-    grind [Nat.mul_div_cancel_left]
-  rcases hP.eq_one_or_self_of_dvd d hd_dvd with h | h <;> grind
-
+    apply Nat.pow_le_pow_right (i := 3) (by decide : 0 < 2)
+    obtain ⟨a, ha⟩ := hoq
+    omega
+  have hlt : 2 ^ q < 2 ^ (q * s) := Nat.pow_lt_pow_right (by decide) hqp
+  have he := Nat.mul_div_cancel' (h3.trans hd)
+  exact Nat.not_prime_of_dvd_of_lt (Nat.div_dvd_div h3 hd) (by omega) (by omega) hP
