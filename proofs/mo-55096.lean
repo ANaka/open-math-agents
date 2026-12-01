@@ -1,7 +1,11 @@
 import OMAStatements.S_mo_55096
-import Mathlib
+
+/- Original transposition construction and first-solve: marcusbuffett, PR61212.
+The new argument uses equality on a dense set and Hausdorff uniqueness. -/
 
 open OMA.S_mo_55096
+
+def OMA.MetricCopy := ℝ
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_55096.main) := by
   intro hyp
@@ -9,20 +13,23 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_55096.main) := by
   let s := Equiv.swap (0 : ℝ) 1
   let e := MetricSpace.induced s s.injective d
   obtain ⟨m, j, _, _, h₀, h₁, _⟩ := hyp ℝ d e
-  have hpos : 0 < m.dist 0 1 := (@dist_pos ℝ m 0 1).2 zero_ne_one
-  obtain ⟨a, ha, hA⟩ := h₀ 0 (m.dist 0 1 / 2) (by linarith)
-  obtain ⟨b, hb, hB⟩ := h₁ 1 (m.dist 0 1 / 2) (by linarith)
-  let z := min (min a b) 1 / 2
-  have hz : 0 < z := by dsimp [z]; positivity
-  have hz' : z < min (min a b) 1 := by dsimp [z] at *; linarith
-  have hza := hz'.trans_le ((min_le_left _ _).trans (min_le_left a b))
-  have hzb := hz'.trans_le ((min_le_left _ _).trans (min_le_right a b))
-  have hz1 := hz'.trans_le (min_le_right _ _)
-  have hs : s z = z := Equiv.swap_apply_of_ne_of_ne hz.ne' hz1.ne
-  have hdist : dist (0 : ℝ) z = z := by rw [Real.dist_eq, zero_sub, abs_neg, abs_of_pos hz]
-  have hsmall := hA z (by change dist (0 : ℝ) z < a; rwa [hdist])
-  have hsmall' := hB z (by
-    change dist (s 1) (s z) < b
-    rw [hs, show s 1 = 0 from Equiv.swap_apply_right _ _, hdist]
-    exact hzb)
-  linarith [m.dist_triangle 0 z 1, m.dist_comm z 1]
+  let : MetricSpace OMA.MetricCopy := m
+  let f : ℝ → OMA.MetricCopy := id
+  let g : ℝ → OMA.MetricCopy := s
+  have hc : Continuous f := Metric.continuous_iff.mpr fun x ε hε => by
+    obtain ⟨δ, hδ, h⟩ := h₀ x ε hε
+    exact ⟨δ, hδ, fun y hy => (m.dist_comm x y) ▸ h y ((d.dist_comm y x) ▸ hy)⟩
+  have hs : Continuous g := by
+    rw [Metric.continuous_iff]
+    intro x ε hε
+    obtain ⟨δ, hδ, h⟩ := h₁ (s x) ε hε
+    refine ⟨δ, hδ, fun y hy => ?_⟩
+    change m.dist (s y) (s x) < ε
+    rw [m.dist_comm]
+    apply h
+    change dist (s (s x)) (s (s y)) < δ
+    simpa [s, dist_comm] using hy
+  have he := hc.ext_on ((dense_compl_singleton (0 : ℝ)).sdiff_singleton 1) hs (fun x hx => by
+    exact (Equiv.swap_apply_of_ne_of_ne hx.1 hx.2).symm)
+  have h : (0 : ℝ) = s 0 := congrFun he 0
+  simp [s] at h
